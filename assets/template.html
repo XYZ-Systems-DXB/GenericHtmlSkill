@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Approval feedback: A, B or C?</title>
+<!-- The manifest. One element, in <head>, valid JSON. Option strings must equal OPTIONS below. -->
+<script type="application/json" id="xyz-deck">
+{"version":1,"title":"Approval feedback: A, B or C?","questions":[
+  {"key":"choice","label":"Which version should we use?","kind":"choice","required":true,
+   "options":["A · Seal","B · Celebration","C · Plain","None of these"]},
+  {"key":"comment","label":"Anything to add","kind":"text"}
+]}
+</script>
+<style>
+:root{--bg:#eef1f5;--surface:#fff;--text:#1e232a;--muted:#59626e;--border:#d4dbe4;--brand:#fa4517;--ok:#1f8a4c;--ok-soft:#e3f5ea;--radius:12px;color-scheme:light}
+[data-theme=dark]{--bg:#12161c;--surface:#1b2129;--text:#e8ecf1;--muted:#9aa3ae;--border:#2c3540;--ok:#4cc47f;--ok-soft:#173826;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:860px;margin:0 auto;padding:24px 20px 48px;display:grid;gap:20px}
+header{display:flex;gap:12px;align-items:flex-start}
+header .grow{flex:1}
+h1{font-size:22px;margin:0 0 6px}
+h2{font-size:17px;margin:0}
+p{margin:0 0 8px;color:var(--muted)}
+.opt{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;display:grid;gap:12px}
+.opt h2 span{color:var(--muted);font-weight:400}
+.stage{position:relative;border:1px dashed var(--border);border-radius:var(--radius);padding:18px;display:flex;align-items:center;gap:14px;min-height:92px;overflow:hidden}
+.node{width:40px;height:40px;border-radius:50%;border:2px solid var(--border);display:grid;place-items:center;transition:background .3s,border-color .3s,color .3s;color:transparent}
+.stage[data-done] .node{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.label{flex:1}
+.label b{display:block}
+.seal{position:absolute;left:11px;top:calc(50% - 27px);width:54px;height:54px;border-radius:50%;border:3px double var(--brand);color:var(--brand);display:grid;place-items:center;font-weight:700;opacity:0;transform:scale(1.6) rotate(-14deg)}
+.stage[data-done][data-opt=A] .seal{animation:stamp .35s cubic-bezier(.2,.8,.3,1) forwards}
+@keyframes stamp{to{opacity:1;transform:scale(1) rotate(-8deg)}}
+.spark{position:absolute;left:34px;top:50%;width:8px;height:8px;border-radius:2px;background:var(--brand);opacity:0}
+.stage[data-done][data-opt=B] .spark{animation:fly .8s ease-out forwards}
+@keyframes fly{0%{opacity:1;transform:translate(0,0)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(200deg)}}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);padding:7px 14px}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+button:focus-visible,textarea:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 40%,transparent);outline-offset:2px}
+.choices{display:grid;gap:8px}
+.card{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:12px 14px}
+.card[aria-checked=true]{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 8%,var(--surface))}
+.card .dot{width:18px;height:18px;border-radius:50%;border:2px solid var(--border);flex:none;margin-top:2px}
+.card[aria-checked=true] .dot{border:6px solid var(--brand)}
+.card small{display:block;color:var(--muted)}
+button:disabled,textarea:disabled{opacity:.6;cursor:not-allowed}
+textarea{width:100%;font:inherit;color:inherit;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px}
+.status{color:var(--muted);font-size:14px}
+.link{border:0;background:none;color:var(--brand);padding:0;text-decoration:underline}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.15s!important}}
+html[data-reduced] *{animation-duration:.01ms!important;transition-duration:.15s!important}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="grow">
+      <h1>Approval feedback: A, B or C?</h1>
+      <p>We are choosing what the screen does when a step is approved. The three versions run on the same card; only the amount of celebration differs: A is formal, B is festive, C is plain.</p>
+      <p>Press Approve in each version, then mark your choice at the bottom.</p>
+    </div>
+    <button id="theme">Dark theme</button>
+    <button id="motion" aria-pressed="false">Reduced motion: off</button>
+  </header>
+
+  <div id="options"></div>
+
+  <section class="opt" aria-labelledby="choice-h">
+    <h2 id="choice-h">Your choice</h2>
+    <div class="choices" role="radiogroup" aria-labelledby="choice-h" id="choices"></div>
+    <label>Anything to add (optional)
+      <textarea id="comment" rows="2" maxlength="2000" placeholder="For example, why you prefer it"></textarea>
+    </label>
+    <div class="status" role="status" id="status"></div>
+  </section>
+  <p class="status">The cards show sample content.</p>
+</main>
+<script>
+(function () {
+  // One source for the option strings: the manifest, the cards and XYZ.set all use these.
+  var OPTIONS = [
+    { value: 'A · Seal', letter: 'A', name: 'Seal', line: 'Formal: the step turns green and a seal is stamped.' },
+    { value: 'B · Celebration', letter: 'B', name: 'Celebration', line: 'Festive: the step turns green and sparks fly.' },
+    { value: 'C · Plain', letter: 'C', name: 'Plain', line: 'Plainest: the step turns green, nothing else moves.' },
+    { value: 'None of these', letter: null, name: 'None of these', line: 'No effect, or try something else.' }
+  ];
+  var KEY_CHOICE = 'choice', KEY_COMMENT = 'comment';
+
+  // The bridge exists only inside XYZsys. Guard every call.
+  var xyz = window.XYZ && typeof window.XYZ.set === 'function' ? window.XYZ : null;
+  var send = function (key, value) { if (xyz) xyz.set(key, value); };
+
+  var state = { choice: null, comment: '', readonly: false, savedNow: false };
+  var $ = function (id) { return document.getElementById(id); };
+
+  // Theme and motion switches for reviewers opening the file on its own.
+  function setTheme(t) { document.documentElement.dataset.theme = t; $('theme').textContent = t === 'dark' ? 'Light theme' : 'Dark theme'; }
+  $('theme').onclick = function () { setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); };
+  $('motion').onclick = function () {
+    var on = !document.documentElement.hasAttribute('data-reduced');
+    document.documentElement.toggleAttribute('data-reduced', on);
+    this.setAttribute('aria-pressed', String(on));
+    this.textContent = 'Reduced motion: ' + (on ? 'on' : 'off');
+  };
+
+  // One section per lettered option, same card, only the effect differs.
+  OPTIONS.filter(function (o) { return o.letter; }).forEach(function (o) {
+    var s = document.createElement('section');
+    s.className = 'opt';
+    s.innerHTML =
+      '<h2>Option ' + o.letter + ' <span>· ' + o.name + '</span></h2><p>' + o.line + '</p>' +
+      '<div class="stage" data-opt="' + o.letter + '"><span class="node" aria-hidden="true">✓</span>' +
+      '<span class="label"><b>Purchase request #1042</b><span class="status">Waiting for your approval</span></span>' +
+      '<button class="primary">Approve</button><button class="replay">Reset</button>' +
+      (o.letter === 'A' ? '<span class="seal" aria-hidden="true">OK</span>' : '') + '</div>';
+    var stage = s.querySelector('.stage');
+    if (o.letter === 'B') for (var i = 0; i < 8; i++) {
+      var sp = document.createElement('i'); sp.className = 'spark';
+      var a = i / 8 * Math.PI * 2; sp.style.setProperty('--dx', Math.cos(a) * 60 + 'px'); sp.style.setProperty('--dy', Math.sin(a) * 40 + 'px');
+      stage.appendChild(sp);
+    }
+    s.querySelector('.primary').onclick = function () { stage.setAttribute('data-done', ''); stage.querySelector('.label .status').textContent = 'Approved by you'; };
+    s.querySelector('.replay').onclick = function () { stage.removeAttribute('data-done'); stage.querySelector('.label .status').textContent = 'Waiting for your approval'; };
+    $('options').appendChild(s);
+  });
+
+  // The choice section.
+  OPTIONS.forEach(function (o) {
+    var b = document.createElement('button');
+    b.className = 'card'; b.setAttribute('role', 'radio'); b.dataset.value = o.value;
+    b.innerHTML = '<span class="dot" aria-hidden="true"></span><span><b></b><small></small></span>';
+    b.querySelector('b').textContent = o.value; b.querySelector('small').textContent = o.line;
+    b.onclick = function () { if (state.readonly || state.choice === o.value) return; state.choice = o.value; state.savedNow = true; send(KEY_CHOICE, o.value); render(); };
+    $('choices').appendChild(b);
+  });
+
+  var timer = null;
+  $('comment').oninput = function () {
+    if (state.readonly) return;
+    state.comment = this.value.slice(0, 2000);
+    clearTimeout(timer);
+    timer = setTimeout(function () { send(KEY_COMMENT, state.comment.trim() ? state.comment : null); }, 600);
+  };
+
+  function clearChoice() { if (state.readonly) return; state.choice = null; state.savedNow = false; send(KEY_CHOICE, null); render(); }
+
+  function render() {
+    Array.prototype.forEach.call($('choices').children, function (b) {
+      b.setAttribute('aria-checked', String(b.dataset.value === state.choice));
+      b.disabled = state.readonly;
+    });
+    $('comment').disabled = state.readonly;
+    var msg = !xyz ? 'Your choice is saved only when this file is opened inside the decision. Here it is only marked.'
+      : state.readonly ? 'It is not your turn on this decision; the choice is shown and cannot be changed.'
+      : !state.choice ? 'Pick one. This question is required to approve the decision.'
+      : state.savedNow ? 'Your choice is saved. It is sent with your approval.'
+      : 'Your earlier answer is shown. You can change it.';
+    var st = $('status'); st.textContent = msg + ' ';
+    if (state.choice && !state.readonly) { var l = document.createElement('button'); l.className = 'link'; l.textContent = 'Clear choice'; l.onclick = clearChoice; st.appendChild(l); }
+  }
+
+  if (xyz) {
+    xyz.onInit(function (init) {
+      var ans = (init && init.answers) || {};
+      if (OPTIONS.some(function (o) { return o.value === ans[KEY_CHOICE]; })) state.choice = ans[KEY_CHOICE];
+      if (typeof ans[KEY_COMMENT] === 'string') { state.comment = ans[KEY_COMMENT]; $('comment').value = state.comment; }
+      state.readonly = !!(init && init.readonly);
+      if (init && (init.theme === 'dark' || init.theme === 'light')) setTheme(init.theme);
+      render();
+    });
+    if (typeof xyz.onGoto === 'function') xyz.onGoto(function (g) {
+      var el = g && g.key === KEY_CHOICE ? $('choices').firstChild : g && g.key === KEY_COMMENT ? $('comment') : null;
+      if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); }
+    });
+  }
+  render();
+})();
+</script>
+</body>
+</html>
